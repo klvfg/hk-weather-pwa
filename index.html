@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2042" />
+  <meta name="description" content="Hong Kong Observatory local weather, bad weather warnings, and live Hong Kong time." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="HK Weather" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <title>HK Weather & Time</title>
+  <style>
+    :root {
+      --bg-top: #0f2042;
+      --bg-mid: #1d4e89;
+      --bg-bot: #3a7ca5;
+      --card-bg: rgba(255, 255, 255, 0.12);
+      --card-border: rgba(255, 255, 255, 0.2);
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255, 255, 255, 0.8);
+      --text-muted: rgba(255, 255, 255, 0.58);
+      --accent: #ffd166;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+    }
+
+    body.theme-day-clear {
+      --bg-top: #155aa8;
+      --bg-mid: #2f7ed8;
+      --bg-bot: #6db3f2;
+    }
+    body.theme-day-cloudy {
+      --bg-top: #32445b;
+      --bg-mid: #4d6480;
+      --bg-bot: #738aa4;
+    }
+    body.theme-rain {
+      --bg-top: #182236;
+      --bg-mid: #283a57;
+      --bg-bot: #3d5675;
+    }
+    body.theme-sunset {
+      --bg-top: #281b3e;
+      --bg-mid: #893954;
+      --bg-bot: #dc7659;
+    }
+    body.theme-night {
+      --bg-top: #070b19;
+      --bg-mid: #101b38;
+      --bg-bot: #1d3159;
+    }
+    body.theme-storm {
+      --bg-top: #161024;
+      --bg-mid: #2b1e42;
+      --bg-bot: #432d63;
+    }
+    body.theme-hot {
+      --bg-top: #4b1815;
+      --bg-mid: #9b351e;
+      --bg-bot: #d96b27;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang TC", "Microsoft JhengHei", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-primary);
+      background: #070b19;
+      overflow-x: hidden;
+    }
+
+    body {
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      background: linear-gradient(170deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+      transition: background 0.85s ease;
+    }
+
+    .ambient-orb {
+      position: fixed;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0) 70%);
+      top: -80px;
+      right: -70px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .phone-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: calc(env(safe-area-inset-top, 10px) + 12px) 16px calc(env(safe-area-inset-bottom, 12px) + 18px);
+    }
+
+    @media (min-width: 520px) {
+      body {
+        align-items: center;
+        padding: 18px;
+      }
+      .phone-shell {
+        min-height: min(860px, 94dvh);
+        max-height: 94dvh;
+        overflow-y: auto;
+        border-radius: 36px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+        background: linear-gradient(170deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        scrollbar-width: none;
+      }
+      .phone-shell::-webkit-scrollbar { display: none; }
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .location-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      max-width: 52%;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.15s ease;
+    }
+
+    .location-btn:active { transform: scale(0.97); }
+
+    .location-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+      height: 34px;
+      min-width: 34px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .pill-btn:active { transform: scale(0.95); }
+    .pill-btn.accent-pill {
+      background: rgba(255, 209, 102, 0.22);
+      border-color: rgba(255, 209, 102, 0.5);
+      color: #ffe8a3;
+    }
+    .pill-btn.spinning svg { animation: spin 0.9s linear infinite; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Clock */
+    .clock-card {
+      text-align: center;
+      padding: 4px 6px 2px;
+    }
+
+    .date-line {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
+    .time-row {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .time-main {
+      font-size: clamp(3.1rem, 14.5vw, 4.1rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+    }
+
+    .time-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+    }
+
+    .time-seconds {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-ampm {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* Glass Cards */
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* HKO Warnings & Special Tips Section */
+    .warnings-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .warning-calm {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .warning-calm-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+      flex-shrink: 0;
+    }
+
+    .warning-card {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .warning-card:active { transform: scale(0.985); }
+
+    .warning-card.sev-extreme {
+      background: linear-gradient(135deg, rgba(168, 28, 66, 0.92), rgba(109, 25, 92, 0.92));
+      border-color: rgba(255, 148, 178, 0.55);
+      box-shadow: 0 8px 22px rgba(153, 27, 66, 0.42);
+    }
+    .warning-card.sev-red {
+      background: linear-gradient(135deg, rgba(217, 45, 32, 0.88), rgba(165, 29, 36, 0.88));
+      border-color: rgba(255, 162, 153, 0.5);
+    }
+    .warning-card.sev-amber {
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.88), rgba(180, 83, 9, 0.88));
+      border-color: rgba(253, 224, 71, 0.45);
+    }
+    .warning-card.sev-blue {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.85), rgba(29, 78, 216, 0.85));
+      border-color: rgba(147, 197, 253, 0.45);
+    }
+    .warning-card.sev-tip {
+      background: rgba(255, 183, 3, 0.22);
+      border-color: rgba(255, 209, 102, 0.48);
+    }
+
+    .warning-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .warning-badge {
+      flex-shrink: 0;
+      min-width: 38px;
+      height: 34px;
+      padding: 0 7px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.8rem;
+      letter-spacing: 0.02em;
+    }
+
+    .warning-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .warning-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .warning-sub {
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.85);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .warning-chevron {
+      flex-shrink: 0;
+      font-size: 0.8rem;
+      opacity: 0.85;
+    }
+
+    /* Weather Hero */
+    .weather-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .weather-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .temp-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .temp-value {
+      font-size: clamp(3.2rem, 13.5vw, 4rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .condition-label {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .hi-lo-feels {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .weather-icon-wrap {
+      width: 86px;
+      height: 86px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.22));
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding-top: 11px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 14px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Forecast Today & 9-Day */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-secondary);
+    }
+
+    .section-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .forecast-desc {
+      font-size: 0.88rem;
+      line-height: 1.48;
+      color: var(--text-primary);
+    }
+
+    .forecast-outlook {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.81rem;
+      line-height: 1.42;
+      color: var(--text-secondary);
+    }
+
+    .days-scroll {
+      display: flex;
+      gap: 9px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .days-scroll::-webkit-scrollbar { display: none; }
+
+    .day-chip {
+      flex: 0 0 auto;
+      min-width: 72px;
+      padding: 10px 8px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+
+    .day-chip.is-today {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .day-name {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .day-temp-range {
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-psr {
+      font-size: 0.68rem;
+      color: #a5dcff;
+      font-weight: 600;
+    }
+
+    /* Footer */
+    .footer-meta {
+      text-align: center;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      padding-top: 2px;
+    }
+
+    /* Status Error Banner */
+    .status-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .status-banner.visible { display: flex; }
+
+    /* Modal Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 24, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 520px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 420px;
+      background: #13203d;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 26px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 80dvh;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 10px 13px;
+      color: #fff;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .search-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+
+    .gps-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .station-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      max-height: 46dvh;
+    }
+
+    .station-option {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.9rem;
+    }
+    .station-option.active {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .svg-float { animation: floatSlow 4s ease-in-out infinite; }
+  </style>
+</head>
+<body class="theme-day-clear">
+  <div class="ambient-orb"></div>
+
+  <main class="phone-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <button id="stationBtn" class="location-btn" type="button" aria-label="Choose Hong Kong station">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span id="stationName" class="location-name">Hong Kong Observatory</span>
+      </button>
+
+      <div class="controls">
+        <button id="installBtn" class="pill-btn accent-pill" type="button" style="display:none;" title="Install PWA">Install</button>
+        <button id="langBtn" class="pill-btn" type="button" title="Switch Language">繁</button>
+        <button id="clockFormatBtn" class="pill-btn" type="button" title="Toggle 12h/24h">24H</button>
+        <button id="unitBtn" class="pill-btn" type="button" title="Toggle °C/°F">°C</button>
+        <button id="refreshBtn" class="pill-btn" type="button" aria-label="Refresh weather">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Offline Banner -->
+    <div id="statusBanner" class="status-banner" role="status">
+      <span id="statusText">Loading Hong Kong Observatory data...</span>
+    </div>
+
+    <!-- Live Hong Kong Time -->
+    <section class="clock-card" aria-label="Current Hong Kong time">
+      <div id="dateLine" class="date-line">--</div>
+      <div class="time-row">
+        <span id="timeMain" class="time-main">--:--</span>
+        <div class="time-side">
+          <span id="timeAmPm" class="time-ampm"></span>
+          <span id="timeSeconds" class="time-seconds">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HKO Bad Weather Warnings & Special Tips -->
+    <section id="warningsPanel" class="warnings-panel" aria-label="Hong Kong weather warnings">
+      <div class="warning-calm">
+        <span style="display:flex;align-items:center;gap:8px;">
+          <span class="warning-calm-dot"></span>
+          <span id="calmText">Checking HKO warnings...</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Current HKO Weather Card -->
+    <section class="glass-card weather-hero" aria-label="Current Hong Kong weather">
+      <div class="weather-main-row">
+        <div class="temp-block">
+          <div id="tempValue" class="temp-value">--°</div>
+          <div id="conditionLabel" class="condition-label">Loading HKO weather...</div>
+          <div id="hiLoText" class="hi-lo-feels">Today H --° · L --°</div>
+        </div>
+        <div id="weatherIconWrap" class="weather-icon-wrap svg-float"></div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <span id="labelHumidity" class="metric-label">Humidity</span>
+          <span id="metricHumidity" class="metric-val">--%</span>
+        </div>
+        <div class="metric-item">
+          <span id="labelUvRain" class="metric-label">UV Index</span>
+          <span id="metricUvRain" class="metric-val">--</span>
+        </div>
+        <div class="metric-item">
+          <span id="labelRainfall" class="metric-label">Rainfall</span>
+          <span id="metricRainfall" class="metric-val">0 mm</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Today's Local Forecast (HKO flw) -->
+    <section class="glass-card" aria-label="Today's forecast">
+      <div class="section-header">
+        <span id="labelForecast" class="section-title">Today's Forecast</span>
+        <span id="forecastPeriod" class="section-meta">HKO</span>
+      </div>
+      <p id="forecastDesc" class="forecast-desc">--</p>
+      <p id="forecastOutlook" class="forecast-outlook" style="display:none;"></p>
+    </section>
+
+    <!-- 9-Day Outlook (HKO fnd) -->
+    <section class="glass-card" aria-label="Upcoming days forecast">
+      <div class="section-header">
+        <span id="label9Day" class="section-title">9-Day Forecast</span>
+        <span id="labelPsrLegend" class="section-meta">Rain Prob</span>
+      </div>
+      <div id="daysScroll" class="days-scroll"></div>
+    </section>
+
+    <footer id="footerMeta" class="footer-meta">Hong Kong Observatory Open Data · HKT</footer>
+  </main>
+
+  <!-- Station Picker Modal -->
+  <div id="stationModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Select Hong Kong station">
+      <div class="modal-header">
+        <span id="stationModalTitle" class="modal-title">HK Weather Station</span>
+        <button id="closeStationModal" class="pill-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <button id="nearestGpsBtn" class="gps-btn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+        </svg>
+        <span id="gpsBtnLabel">Use Nearest HK Station (GPS)</span>
+      </button>
+      <input id="stationSearchInput" class="search-input" type="search" placeholder="Filter district / station..." autocomplete="off" />
+      <div id="stationList" class="station-list"></div>
+    </div>
+  </div>
+
+  <!-- Warning / Install Detail Modal -->
+  <div id="detailModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+      <div class="modal-header">
+        <span id="detailModalTitle" class="modal-title">Details</span>
+        <button id="closeDetailModal" class="pill-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "hk_weather_pwa_prefs_v1";
+      const HKO_BASE = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php";
+
+      // Approximate coordinates for major HKO stations to support GPS nearest-station matching
+      const STATION_COORDS = {
+        "Hong Kong Observatory": [22.3019, 114.1742],
+        "香港天文台": [22.3019, 114.1742],
+        "King's Park": [22.3119, 114.1728],
+        "京士柏": [22.3119, 114.1728],
+        "Wong Chuk Hang": [22.2478, 114.1736],
+        "黃竹坑": [22.2478, 114.1736],
+        "Ta Kwu Ling": [22.5286, 114.1567],
+        "打鼓嶺": [22.5286, 114.1567],
+        "Lau Fau Shan": [22.4689, 113.9836],
+        "流浮山": [22.4689, 113.9836],
+        "Tai Po": [22.4461, 114.1844],
+        "大埔": [22.4461, 114.1844],
+        "Sha Tin": [22.4025, 114.2100],
+        "沙田": [22.4025, 114.2100],
+        "Tuen Mun": [22.3858, 113.9642],
+        "屯門": [22.3858, 113.9642],
+        "Tseung Kwan O": [22.3158, 114.2556],
+        "將軍澳": [22.3158, 114.2556],
+        "Sai Kung": [22.3756, 114.2744],
+        "西貢": [22.3756, 114.2744],
+        "Cheung Chau": [22.2011, 114.0267],
+        "長洲": [22.2011, 114.0267],
+        "Chek Lap Kok": [22.3094, 113.9219],
+        "赤鱲角": [22.3094, 113.9219],
+        "Tsing Yi": [22.3442, 114.1100],
+        "青衣": [22.3442, 114.1100],
+        "Shek Kong": [22.4361, 114.0847],
+        "石崗": [22.4361, 114.0847],
+        "Tsuen Wan Ho Koon": [22.3836, 114.1078],
+        "荃灣可觀": [22.3836, 114.1078],
+        "Tsuen Wan Shing Mun Valley": [22.3756, 114.1267],
+        "荃灣城門谷": [22.3756, 114.1267],
+        "Hong Kong Park": [22.2783, 114.1622],
+        "香港公園": [22.2783, 114.1622],
+        "Shau Kei Wan": [22.2817, 114.2361],
+        "筲箕灣": [22.2817, 114.2361],
+        "Kowloon City": [22.3350, 114.1847],
+        "九龍城": [22.3350, 114.1847],
+        "Happy Valley": [22.2706, 114.1836],
+        "跑馬地": [22.2706, 114.1836],
+        "Wong Tai Sin": [22.3394, 114.2053],
+        "黃大仙": [22.3394, 114.2053],
+        "Stanley": [22.2142, 114.2186],
+        "赤柱": [22.2142, 114.2186],
+        "Kwun Tong": [22.3186, 114.2247],
+        "觀塘": [22.3186, 114.2247],
+        "Sham Shui Po": [22.3358, 114.1369],
+        "深水埗": [22.3358, 114.1369],
+        "Kai Tak Runway Park": [22.3097, 114.2133],
+        "啟德跑道公園": [22.3097, 114.2133],
+        "Yuen Long Park": [22.4408, 114.0183],
+        "元朗公園": [22.4408, 114.0183],
+        "Tai Mei Tuk": [22.4753, 114.2375],
+        "大美督": [22.4753, 114.2375]
+      };
+
+      const I18N = {
+        en: {
+          humidity: "Humidity",
+          uvIndex: "UV Index",
+          rainfall: "Max Rain",
+          forecast: "Today's Forecast",
+          nineDay: "9-Day Forecast",
+          psrLegend: "Sig. Rain",
+          noWarnings: "No Weather Warnings in Force",
+          tapDetails: "Tap for HKO details",
+          specialTip: "Special Weather Tip",
+          tcInfo: "Tropical Cyclone",
+          todayHiLo: (h, l) => `Today H ${h} · L ${l}`,
+          today: "Today",
+          stationModal: "HK Weather Station",
+          gpsBtn: "Use Nearest HK Station (GPS)",
+          filterPlaceholder: "Filter district / station...",
+          install: "Install",
+          installIosTitle: "Install HK Weather App",
+          installIosHtml: `<p>To install this app on your iPhone or iPad home screen:</p>
+            <p>1. Tap the <strong>Share</strong> button in Safari.</p>
+            <p>2. Scroll down and tap <strong>Add to Home Screen</strong>.</p>
+            <p>3. Tap <strong>Add</strong> to launch full-screen like a native app.</p>`,
+          installAndroidHint: `<p>Open this page in Chrome/Edge over HTTPS or localhost, then tap <strong>Install app</strong> in the browser menu.</p>`,
+          footer: (t) => `Updated ${t} · Hong Kong Observatory`,
+          langToggle: "繁"
+        },
+        tc: {
+          humidity: "相對濕度",
+          uvIndex: "紫外線指數",
+          rainfall: "各區最高雨量",
+          forecast: "本港地區天氣預報",
+          nineDay: "九天天氣預報",
+          psrLegend: "顯著降雨",
+          noWarnings: "現時沒有生效的天氣警告",
+          tapDetails: "點擊查看天文台詳情",
+          specialTip: "特別天氣提示",
+          tcInfo: "熱帶氣旋消息",
+          todayHiLo: (h, l) => `今日 最高 ${h} · 最低 ${l}`,
+          today: "今日",
+          stationModal: "選擇香港氣象站",
+          gpsBtn: "使用最近香港氣象站 (GPS)",
+          filterPlaceholder: "搜尋分區或氣象站...",
+          install: "安裝",
+          installIosTitle: "安裝「香港天氣」應用程式",
+          installIosHtml: `<p>將此應用程式安裝到 iPhone / iPad 主畫面：</p>
+            <p>1. 點擊 Safari 底部的 <strong>分享</strong> 圖示。</p>
+            <p>2. 向下滑動並選擇 <strong>加入主畫面</strong>。</p>
+            <p>3. 點擊 <strong>新增</strong>，即可以全螢幕 App 模式開啟。</p>`,
+          installAndroidHint: `<p>請於 Chrome 或 Edge（HTTPS / localhost）開啟本頁，然後點擊瀏覽器選單中的 <strong>安裝應用程式</strong>。</p>`,
+          footer: (t) => `更新於 ${t} · 香港天文台開放數據`,
+          langToggle: "EN"
+        }
+      };
+
+      const HKO_ICON_DESC = {
+        50: { en: "Sunny", tc: "陽光充沛", group: "clear", day: true },
+        51: { en: "Sunny Periods", tc: "間有陽光", group: "partly", day: true },
+        52: { en: "Sunny Intervals", tc: "短暫陽光", group: "partly", day: true },
+        53: { en: "Sunny Periods with Showers", tc: "間有陽光及有幾陣驟雨", group: "partly-rain", day: true },
+        54: { en: "Sunny Intervals with Showers", tc: "短暫陽光及有驟雨", group: "partly-rain", day: true },
+        60: { en: "Cloudy", tc: "多雲", group: "cloudy", day: true },
+        61: { en: "Overcast", tc: "密雲", group: "cloudy", day: true },
+        62: { en: "Light Rain", tc: "微雨", group: "rain", day: true },
+        63: { en: "Rain", tc: "雨", group: "rain", day: true },
+        64: { en: "Heavy Rain", tc: "大雨", group: "rain", day: true },
+        65: { en: "Thunderstorms", tc: "雷暴", group: "storm", day: true },
+        70: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        71: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        72: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        73: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        74: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        75: { en: "Fine", tc: "天色良好", group: "clear", day: false },
+        76: { en: "Mainly Cloudy", tc: "大致多雲", group: "partly", day: false },
+        77: { en: "Mainly Fine", tc: "大致天晴", group: "clear", day: false },
+        80: { en: "Windy", tc: "大風", group: "wind", day: true },
+        81: { en: "Dry", tc: "乾燥", group: "clear", day: true },
+        82: { en: "Humid", tc: "潮濕", group: "cloudy", day: true },
+        83: { en: "Fog", tc: "霧", group: "fog", day: true },
+        84: { en: "Mist", tc: "薄霧", group: "fog", day: true },
+        85: { en: "Haze", tc: "煙霞", group: "fog", day: true },
+        90: { en: "Hot", tc: "炎熱", group: "clear", day: true },
+        91: { en: "Warm", tc: "溫暖", group: "clear", day: true },
+        92: { en: "Cool", tc: "清涼", group: "cloudy", day: true },
+        93: { en: "Cold", tc: "寒冷", group: "cloudy", day: true }
+      };
+
+      const state = {
+        lang: "en",
+        unit: "C",
+        use24h: true,
+        stationIndex: 0,
+        stationName: "Hong Kong Observatory",
+        rhrread: null,
+        warnsum: null,
+        warningInfo: null,
+        swt: null,
+        flw: null,
+        fnd: null,
+        deferredPrompt: null
+      };
+
+      const el = {
+        stationBtn: document.getElementById("stationBtn"),
+        stationName: document.getElementById("stationName"),
+        installBtn: document.getElementById("installBtn"),
+        langBtn: document.getElementById("langBtn"),
+        clockFormatBtn: document.getElementById("clockFormatBtn"),
+        unitBtn: document.getElementById("unitBtn"),
+        refreshBtn: document.getElementById("refreshBtn"),
+        statusBanner: document.getElementById("statusBanner"),
+        statusText: document.getElementById("statusText"),
+        dateLine: document.getElementById("dateLine"),
+        timeMain: document.getElementById("timeMain"),
+        timeSeconds: document.getElementById("timeSeconds"),
+        timeAmPm: document.getElementById("timeAmPm"),
+        warningsPanel: document.getElementById("warningsPanel"),
+        tempValue: document.getElementById("tempValue"),
+        conditionLabel: document.getElementById("conditionLabel"),
+        hiLoText: document.getElementById("hiLoText"),
+        weatherIconWrap: document.getElementById("weatherIconWrap"),
+        labelHumidity: document.getElementById("labelHumidity"),
+        metricHumidity: document.getElementById("metricHumidity"),
+        labelUvRain: document.getElementById("labelUvRain"),
+        metricUvRain: document.getElementById("metricUvRain"),
+        labelRainfall: document.getElementById("labelRainfall"),
+        metricRainfall: document.getElementById("metricRainfall"),
+        labelForecast: document.getElementById("labelForecast"),
+        forecastPeriod: document.getElementById("forecastPeriod"),
+        forecastDesc: document.getElementById("forecastDesc"),
+        forecastOutlook: document.getElementById("forecastOutlook"),
+        label9Day: document.getElementById("label9Day"),
+        labelPsrLegend: document.getElementById("labelPsrLegend"),
+        daysScroll: document.getElementById("daysScroll"),
+        footerMeta: document.getElementById("footerMeta"),
+        stationModal: document.getElementById("stationModal"),
+        stationModalTitle: document.getElementById("stationModalTitle"),
+        closeStationModal: document.getElementById("closeStationModal"),
+        nearestGpsBtn: document.getElementById("nearestGpsBtn"),
+        gpsBtnLabel: document.getElementById("gpsBtnLabel"),
+        stationSearchInput: document.getElementById("stationSearchInput"),
+        stationList: document.getElementById("stationList"),
+        detailModal: document.getElementById("detailModal"),
+        detailModalTitle: document.getElementById("detailModalTitle"),
+        closeDetailModal: document.getElementById("closeDetailModal"),
+        detailModalBody: document.getElementById("detailModalBody")
+      };
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.lang === "en" || saved.lang === "tc") state.lang = saved.lang;
+          if (saved.unit === "C" || saved.unit === "F") state.unit = saved.unit;
+          if (typeof saved.use24h === "boolean") state.use24h = saved.use24h;
+          if (typeof saved.stationIndex === "number") state.stationIndex = saved.stationIndex;
+          if (saved.stationName) state.stationName = saved.stationName;
+        } catch (_) {}
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            lang: state.lang,
+            unit: state.unit,
+            use24h: state.use24h,
+            stationIndex: state.stationIndex,
+            stationName: state.stationName
+          }));
+        } catch (_) {}
+      }
+
+      function t() {
+        return I18N[state.lang];
+      }
+
+      function formatTemp(celsius) {
+        if (celsius == null || Number.isNaN(Number(celsius))) return "--°";
+        const val = state.unit === "F" ? (Number(celsius) * 9) / 5 + 32 : Number(celsius);
+        return `${Math.round(val)}°`;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const locale = state.lang === "tc" ? "zh-HK" : "en-HK";
+        el.dateLine.textContent = new Intl.DateTimeFormat(locale, {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "Asia/Hong_Kong"
+        }).format(now);
+
+        const parts = new Intl.DateTimeFormat("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: !state.use24h,
+          timeZone: "Asia/Hong_Kong"
+        }).formatToParts(now);
+
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+
+        el.timeMain.textContent = `${map.hour}:${map.minute}`;
+        el.timeSeconds.textContent = map.second;
+        el.timeAmPm.textContent = state.use24h ? "" : (map.dayPeriod || "");
+        el.clockFormatBtn.textContent = state.use24h ? "24H" : "12H";
+      }
+
+      function getWeatherSvg(group, isDay, size = 86) {
+        const sun = `
+          <circle cx="32" cy="32" r="14" fill="#FFD166"/>
+          <g stroke="#FFD166" stroke-width="3" stroke-linecap="round">
+            <line x1="32" y1="8" x2="32" y2="13"/>
+            <line x1="32" y1="51" x2="32" y2="56"/>
+            <line x1="8" y1="32" x2="13" y2="32"/>
+            <line x1="51" y1="32" x2="56" y2="32"/>
+            <line x1="15" y1="15" x2="18.5" y2="18.5"/>
+            <line x1="45.5" y1="45.5" x2="49" y2="49"/>
+            <line x1="49" y1="15" x2="45.5" y2="18.5"/>
+            <line x1="18.5" y1="45.5" x2="15" y2="49"/>
+          </g>`;
+        const moon = `
+          <path d="M40 16a16 16 0 1 0 11 27.6A14 14 0 0 1 40 16z" fill="#FCE588"/>
+          <circle cx="46" cy="20" r="1.8" fill="#FFF3B0"/>
+          <circle cx="20" cy="18" r="1.4" fill="#FFF3B0"/>`;
+        const cloud = `<path d="M20 46h26a10 10 0 0 0 1.4-19.9A13 13 0 0 0 22.3 24 11 11 0 0 0 20 46z" fill="#F1F5F9"/>`;
+        const darkCloud = `<path d="M19 44h27a9.5 9.5 0 0 0 1.3-18.9A12.5 12.5 0 0 0 23 23a10.5 10.5 0 0 0-4 21z" fill="#CBD5E1"/>`;
+
+        let inner = "";
+        if (group === "clear") {
+          inner = isDay ? sun : moon;
+        } else if (group === "partly") {
+          inner = (isDay
+            ? `<circle cx="24" cy="24" r="10" fill="#FFD166"/>`
+            : `<path d="M27 14a10 10 0 1 0 7 17.2A8.5 8.5 0 0 1 27 14z" fill="#FCE588"/>`) +
+            `<path d="M22 48h25a9 9 0 0 0 1.2-17.9A11.5 11.5 0 0 0 26 28.5 9.8 9.8 0 0 0 22 48z" fill="#F8FAFC"/>`;
+        } else if (group === "partly-rain") {
+          inner = `<circle cx="23" cy="22" r="9" fill="#FFD166"/>${darkCloud}
+            <g stroke="#7DD3FC" stroke-width="3" stroke-linecap="round">
+              <line x1="25" y1="49" x2="22" y2="56"/>
+              <line x1="36" y1="49" x2="33" y2="56"/>
+            </g>`;
+        } else if (group === "cloudy") {
+          inner = cloud;
+        } else if (group === "fog") {
+          inner = `${darkCloud}
+            <g stroke="#E2E8F0" stroke-width="3" stroke-linecap="round">
+              <line x1="16" y1="50" x2="48" y2="50"/>
+              <line x1="20" y1="56" x2="44" y2="56"/>
+            </g>`;
+        } else if (group === "wind") {
+          inner = `<g stroke="#E2E8F0" stroke-width="3.5" stroke-linecap="round" fill="none">
+            <path d="M12 26h28a6 6 0 1 0-6-6"/>
+            <path d="M10 36h36a6 6 0 1 1-6 6"/>
+            <path d="M16 46h20"/>
+          </g>`;
+        } else if (group === "rain") {
+          inner = `${darkCloud}
+            <g stroke="#7DD3FC" stroke-width="3" stroke-linecap="round">
+              <line x1="23" y1="49" x2="20" y2="56"/>
+              <line x1="33" y1="49" x2="30" y2="56"/>
+              <line x1="43" y1="49" x2="40" y2="56"/>
+            </g>`;
+        } else if (group === "storm") {
+          inner = `${darkCloud}
+            <polygon points="33,44 26,53 32,53 29,61 40,50 34,50" fill="#FACC15"/>`;
+        } else {
+          inner = cloud;
+        }
+
+        return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" aria-hidden="true">${inner}</svg>`;
+      }
+
+      function getHktHour() {
+        const str = new Intl.DateTimeFormat("en-US", {
+          hour: "2-digit",
+          hour12: false,
+          timeZone: "Asia/Hong_Kong"
+        }).format(new Date());
+        return parseInt(str, 10);
+      }
+
+      function applyTheme(iconInfo, activeWarnKeys) {
+        const classes = ["theme-day-clear", "theme-day-cloudy", "theme-rain", "theme-sunset", "theme-night", "theme-storm", "theme-hot"];
+        document.body.classList.remove(...classes);
+
+        const hour = getHktHour();
+        const isNight = hour >= 19 || hour < 6;
+        const hasStorm = activeWarnKeys.includes("WTCSGNL") || activeWarnKeys.includes("WTS") || (state.warnsum && state.warnsum.WRAIN && state.warnsum.WRAIN.code === "WRAINB");
+        const hasHot = activeWarnKeys.includes("WHOT");
+
+        if (hasStorm || iconInfo.group === "storm") {
+          document.body.classList.add("theme-storm");
+        } else if (hasHot && !isNight) {
+          document.body.classList.add("theme-hot");
+        } else if (iconInfo.group === "rain" || iconInfo.group === "partly-rain" || activeWarnKeys.includes("WRAIN")) {
+          document.body.classList.add("theme-rain");
+        } else if (isNight || !iconInfo.day) {
+          document.body.classList.add("theme-night");
+        } else if (hour >= 17 && hour <= 18 && iconInfo.group === "clear") {
+          document.body.classList.add("theme-sunset");
+        } else if (iconInfo.group === "cloudy" || iconInfo.group === "fog") {
+          document.body.classList.add("theme-day-cloudy");
+        } else {
+          document.body.classList.add("theme-day-clear");
+        }
+      }
+
+      function getWarningSeverity(key, item) {
+        const code = (item && item.code) || key;
+        if (["TC8NE", "TC8SE", "TC8NW", "TC8SW", "TC9", "TC10", "WRAINB", "WTMW"].includes(code)) {
+          return "sev-extreme";
+        }
+        if (["WRAINR", "WHOT", "WFIRER", "WL"].includes(code)) {
+          return "sev-red";
+        }
+        if (["WCOLD", "WMSGNL", "WFNTSA", "WFROST"].includes(code)) {
+          return "sev-blue";
+        }
+        return "sev-amber";
+      }
+
+      function getShortBadge(key, item) {
+        const code = (item && item.code) || key;
+        const map = {
+          TC1: "T1", TC3: "T3",
+          TC8NE: "T8", TC8SE: "T8", TC8NW: "T8", TC8SW: "T8",
+          TC9: "T9", TC10: "T10",
+          WRAINA: "AMB", WRAINR: "RED", WRAINB: "BLK",
+          WHOT: "HOT", WCOLD: "CLD", WTS: "THU",
+          WMSGNL: "MON", WL: "LND", WFIREY: "FIR", WFIRER: "FIR",
+          WFNTSA: "FLD", WFROST: "FRS", WTMW: "TSU"
+        };
+        return map[code] || code.slice(0, 4);
+      }
+
+      function findWarningDetails(key, item) {
+        const info = state.warningInfo;
+        if (!info || !Array.isArray(info.details)) return [];
+        const code = item && item.code;
+        const matches = info.details.filter((d) =>
+          d.warningStatementCode === key || (code && d.warningStatementCode === code) || (code && d.subtype === code)
+        );
+        return matches.flatMap((m) => m.contents || []);
+      }
+
+      function openDetailModal(title, paragraphs) {
+        el.detailModalTitle.textContent = title;
+        el.detailModalBody.innerHTML = paragraphs
+          .map((p) => `<p>${String(p).replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`)
+          .join("");
+        el.detailModal.classList.add("open");
+        el.detailModal.setAttribute("aria-hidden", "false");
+      }
+
+      function renderWarnings() {
+        const cards = [];
+        const warnsum = state.warnsum && typeof state.warnsum === "object" ? state.warnsum : {};
+        const activeKeys = Object.keys(warnsum).filter((k) => warnsum[k] && warnsum[k].actionCode !== "CANCEL");
+
+        activeKeys.forEach((key) => {
+          const item = warnsum[key];
+          const sev = getWarningSeverity(key, item);
+          const badge = getShortBadge(key, item);
+          const title = item.type ? `${item.name} (${item.type})` : item.name;
+          const issueTime = item.issueTime ? new Date(item.issueTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Hong_Kong" }) : "";
+          const details = findWarningDetails(key, item);
+          const sub = details[0] || (issueTime ? `${t().tapDetails} · ${issueTime}` : t().tapDetails);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `warning-card ${sev}`;
+          btn.innerHTML = `
+            <div class="warning-left">
+              <span class="warning-badge">${badge}</span>
+              <div class="warning-text">
+                <div class="warning-title">${title}</div>
+                <div class="warning-sub">${sub}</div>
+              </div>
+            </div>
+            <span class="warning-chevron">›</span>
+          `;
+          btn.addEventListener("click", () => {
+            const bodyLines = details.length ? details : [item.name, issueTime ? `Issued at ${issueTime} HKT` : ""];
+            openDetailModal(title, bodyLines.filter(Boolean));
+          });
+          cards.push(btn);
+        });
+
+        // Special Weather Tips (catches Extreme Hot Weather advisories, pre-typhoon tips, intense rain gusts)
+        const swtList = (state.swt && Array.isArray(state.swt.swt)) ? state.swt.swt : [];
+        const rhrTips = (state.rhrread && Array.isArray(state.rhrread.specialWxTips)) ? state.rhrread.specialWxTips : [];
+        const tipTexts = swtList.length ? swtList.map((s) => s.desc).filter(Boolean) : rhrTips.filter(Boolean);
+
+        tipTexts.forEach((desc) => {
+          const isExtremeHot = /extreme hot|極端酷熱/i.test(desc);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `warning-card ${isExtremeHot ? "sev-red" : "sev-tip"}`;
+          btn.innerHTML = `
+            <div class="warning-left">
+              <span class="warning-badge">${isExtremeHot ? "EXT" : "TIP"}</span>
+              <div class="warning-text">
+                <div class="warning-title">${t().specialTip}</div>
+                <div class="warning-sub">${desc}</div>
+              </div>
+            </div>
+            <span class="warning-chevron">›</span>
+          `;
+          btn.addEventListener("click", () => openDetailModal(t().specialTip, [desc]));
+          cards.push(btn);
+        });
+
+        // Tropical cyclone text message if present in rhrread or flw
+        const tcMsgs = [];
+        if (state.rhrread && Array.isArray(state.rhrread.tcmessage)) {
+          tcMsgs.push(...state.rhrread.tcmessage.filter(Boolean));
+        }
+        if (state.flw && state.flw.tcInfo) {
+          tcMsgs.push(state.flw.tcInfo);
+        }
+        if (tcMsgs.length > 0 && !activeKeys.includes("WTCSGNL")) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "warning-card sev-amber";
+          btn.innerHTML = `
+            <div class="warning-left">
+              <span class="warning-badge">TC</span>
+              <div class="warning-text">
+                <div class="warning-title">${t().tcInfo}</div>
+                <div class="warning-sub">${tcMsgs[0]}</div>
+              </div>
+            </div>
+            <span class="warning-chevron">›</span>
+          `;
+          btn.addEventListener("click", () => openDetailModal(t().tcInfo, tcMsgs));
+          cards.push(btn);
+        }
+
+        el.warningsPanel.innerHTML = "";
+        if (cards.length === 0) {
+          const calm = document.createElement("div");
+          calm.className = "warning-calm";
+          calm.innerHTML = `
+            <span style="display:flex;align-items:center;gap:8px;">
+              <span class="warning-calm-dot"></span>
+              <span>${t().noWarnings}</span>
+            </span>
+          `;
+          el.warningsPanel.appendChild(calm);
+        } else {
+          cards.forEach((c) => el.warningsPanel.appendChild(c));
+        }
+
+        return activeKeys;
+      }
+
+      function renderAll() {
+        const labels = t();
+        el.langBtn.textContent = labels.langToggle;
+        el.unitBtn.textContent = `°${state.unit}`;
+        el.installBtn.textContent = labels.install;
+        el.labelHumidity.textContent = labels.humidity;
+        el.labelUvRain.textContent = labels.uvIndex;
+        el.labelRainfall.textContent = labels.rainfall;
+        el.labelForecast.textContent = labels.forecast;
+        el.label9Day.textContent = labels.nineDay;
+        el.labelPsrLegend.textContent = labels.psrLegend;
+        el.stationModalTitle.textContent = labels.stationModal;
+        el.gpsBtnLabel.textContent = labels.gpsBtn;
+        el.stationSearchInput.placeholder = labels.filterPlaceholder;
+
+        const activeWarnKeys = renderWarnings();
+
+        const rhr = state.rhrread;
+        const fnd = state.fnd;
+        const flw = state.flw;
+
+        if (!rhr) return;
+
+        // Station temperature
+        const tempList = (rhr.temperature && rhr.temperature.data) || [];
+        if (state.stationIndex >= tempList.length) state.stationIndex = 0;
+        const chosenStation = tempList[state.stationIndex] || tempList[0];
+        if (chosenStation) {
+          state.stationName = chosenStation.place;
+          el.stationName.textContent = chosenStation.place;
+          el.tempValue.textContent = formatTemp(chosenStation.value);
+        }
+
+        // Weather Icon & Condition
+        const iconCode = Array.isArray(rhr.icon) && rhr.icon.length ? rhr.icon[0] : 60;
+        const iconInfo = HKO_ICON_DESC[iconCode] || { en: "Cloudy", tc: "多雲", group: "cloudy", day: true };
+        applyTheme(iconInfo, activeWarnKeys);
+
+        el.conditionLabel.textContent = iconInfo[state.lang];
+        el.weatherIconWrap.innerHTML = getWeatherSvg(iconInfo.group, iconInfo.day, 86);
+
+        // Today's Hi/Lo from 9-day forecast day 0
+        if (fnd && Array.isArray(fnd.weatherForecast) && fnd.weatherForecast.length) {
+          const todayFc = fnd.weatherForecast[0];
+          el.hiLoText.textContent = labels.todayHiLo(
+            formatTemp(todayFc.forecastMaxtemp && todayFc.forecastMaxtemp.value),
+            formatTemp(todayFc.forecastMintemp && todayFc.forecastMintemp.value)
+          );
+        }
+
+        // Humidity
+        const humData = rhr.humidity && rhr.humidity.data && rhr.humidity.data[0];
+        el.metricHumidity.textContent = humData ? `${humData.value}%` : "--%";
+
+        // UV Index (HKO returns "" at night)
+        const uvData = rhr.uvindex && Array.isArray(rhr.uvindex.data) && rhr.uvindex.data[0];
+        if (uvData) {
+          el.metricUvRain.textContent = `${uvData.value} (${uvData.desc})`;
+        } else {
+          el.metricUvRain.textContent = state.lang === "tc" ? "夜間 0" : "0 (Night)";
+        }
+
+        // Max district rainfall in past hour
+        const rainData = (rhr.rainfall && rhr.rainfall.data) || [];
+        const maxRain = rainData.reduce((acc, item) => Math.max(acc, Number(item.max) || 0), 0);
+        el.metricRainfall.textContent = `${maxRain} mm`;
+
+        // Local Forecast (flw)
+        if (flw) {
+          el.forecastPeriod.textContent = flw.forecastPeriod || "HKO";
+          el.forecastDesc.textContent = flw.forecastDesc || flw.generalSituation || "--";
+          if (flw.outlook) {
+            el.forecastOutlook.style.display = "block";
+            el.forecastOutlook.textContent = flw.outlook;
+          } else {
+            el.forecastOutlook.style.display = "none";
+          }
+        }
+
+        // 9-Day Forecast chips (fnd)
+        if (fnd && Array.isArray(fnd.weatherForecast)) {
+          el.daysScroll.innerHTML = fnd.weatherForecast.map((day, idx) => {
+            const dCode = day.ForecastIcon;
+            const dInfo = HKO_ICON_DESC[dCode] || { group: "cloudy", day: true };
+            const mmdd = day.forecastDate ? `${day.forecastDate.slice(4, 6)}/${day.forecastDate.slice(6, 8)}` : "";
+            const dayLabel = idx === 0 ? labels.today : (day.week ? day.week.replace(/^星期/, "") : mmdd);
+            const hi = formatTemp(day.forecastMaxtemp && day.forecastMaxtemp.value);
+            const lo = formatTemp(day.forecastMintemp && day.forecastMintemp.value);
+            return `
+              <div class="day-chip ${idx === 0 ? "is-today" : ""}">
+                <span class="day-name">${dayLabel}</span>
+                ${getWeatherSvg(dInfo.group, true, 30)}
+                <span class="day-temp-range">${lo}/${hi}</span>
+                <span class="day-psr">${day.PSR || ""}</span>
+              </div>
+            `;
+          }).join("");
+        }
+
+        const updateTimeStr = rhr.updateTime
+          ? new Date(rhr.updateTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Hong_Kong" })
+          : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Hong_Kong" });
+        el.footerMeta.textContent = labels.footer(updateTimeStr);
+      }
+
+      async function fetchJson(dataType) {
+        const url = `${HKO_BASE}?dataType=${encodeURIComponent(dataType)}&lang=${encodeURIComponent(state.lang)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`${dataType} HTTP ${res.status}`);
+        return res.json();
+      }
+
+      async function loadHkoWeather() {
+        el.refreshBtn.classList.add("spinning");
+        try {
+          const [rhrread, warnsum, warningInfo, swt, flw, fnd] = await Promise.all([
+            fetchJson("rhrread"),
+            fetchJson("warnsum").catch(() => ({})),
+            fetchJson("warningInfo").catch(() => ({})),
+            fetchJson("swt").catch(() => ({})),
+            fetchJson("flw").catch(() => null),
+            fetchJson("fnd").catch(() => null)
+          ]);
+
+          state.rhrread = rhrread;
+          state.warnsum = warnsum;
+          state.warningInfo = warningInfo;
+          state.swt = swt;
+          state.flw = flw;
+          state.fnd = fnd;
+
+          el.statusBanner.classList.remove("visible");
+          renderAll();
+        } catch (err) {
+          el.statusText.textContent = state.lang === "tc"
+            ? "未能連接香港天文台數據，請檢查網絡連線。"
+            : "Unable to reach Hong Kong Observatory API. Check connection.";
+          el.statusBanner.classList.add("visible");
+          console.error(err);
+        } finally {
+          el.refreshBtn.classList.remove("spinning");
+        }
+      }
+
+      function renderStationList(filter = "") {
+        const list = (state.rhrread && state.rhrread.temperature && state.rhrread.temperature.data) || [];
+        const q = filter.trim().toLowerCase();
+        el.stationList.innerHTML = "";
+        list.forEach((st, idx) => {
+          if (q && !st.place.toLowerCase().includes(q)) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `station-option ${idx === state.stationIndex ? "active" : ""}`;
+          btn.innerHTML = `<span>${st.place}</span><strong>${formatTemp(st.value)}</strong>`;
+          btn.addEventListener("click", () => {
+            state.stationIndex = idx;
+            state.stationName = st.place;
+            savePrefs();
+            closeStationModal();
+            renderAll();
+          });
+          el.stationList.appendChild(btn);
+        });
+      }
+
+      function selectNearestStationByGps() {
+        if (!navigator.geolocation) return;
+        const list = (state.rhrread && state.rhrread.temperature && state.rhrread.temperature.data) || [];
+        if (!list.length) return;
+
+        el.gpsBtnLabel.textContent = state.lang === "tc" ? "定位中..." : "Locating...";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            list.forEach((st, idx) => {
+              const coords = STATION_COORDS[st.place];
+              if (!coords) return;
+              const d = Math.hypot(latitude - coords[0], longitude - coords[1]);
+              if (d < bestDist) {
+                bestDist = d;
+                bestIdx = idx;
+              }
+            });
+            state.stationIndex = bestIdx;
+            state.stationName = list[bestIdx].place;
+            savePrefs();
+            el.gpsBtnLabel.textContent = t().gpsBtn;
+            closeStationModal();
+            renderAll();
+          },
+          () => {
+            el.gpsBtnLabel.textContent = t().gpsBtn;
+          },
+          { enableHighAccuracy: false, timeout: 8000 }
+        );
+      }
+
+      function openStationModal() {
+        renderStationList(el.stationSearchInput.value);
+        el.stationModal.classList.add("open");
+        el.stationModal.setAttribute("aria-hidden", "false");
+      }
+
+      function closeStationModal() {
+        el.stationModal.classList.remove("open");
+        el.stationModal.setAttribute("aria-hidden", "true");
+      }
+
+      function closeDetailModal() {
+        el.detailModal.classList.remove("open");
+        el.detailModal.setAttribute("aria-hidden", "true");
+      }
+
+      // PWA Install Handling
+      function setupPwa() {
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+          navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW registration failed:", err));
+        }
+
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+        if (!isStandalone && isIos) {
+          el.installBtn.style.display = "inline-flex";
+        }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          state.deferredPrompt = e;
+          if (!isStandalone) el.installBtn.style.display = "inline-flex";
+        });
+
+        window.addEventListener("appinstalled", () => {
+          state.deferredPrompt = null;
+          el.installBtn.style.display = "none";
+        });
+
+        el.installBtn.addEventListener("click", async () => {
+          if (state.deferredPrompt) {
+            state.deferredPrompt.prompt();
+            await state.deferredPrompt.userChoice;
+            state.deferredPrompt = null;
+            el.installBtn.style.display = "none";
+          } else if (isIos) {
+            el.detailModalTitle.textContent = t().installIosTitle;
+            el.detailModalBody.innerHTML = t().installIosHtml;
+            el.detailModal.classList.add("open");
+            el.detailModal.setAttribute("aria-hidden", "false");
+          } else {
+            el.detailModalTitle.textContent = t().install;
+            el.detailModalBody.innerHTML = t().installAndroidHint;
+            el.detailModal.classList.add("open");
+            el.detailModal.setAttribute("aria-hidden", "false");
+          }
+        });
+      }
+
+      // Events
+      el.langBtn.addEventListener("click", () => {
+        state.lang = state.lang === "en" ? "tc" : "en";
+        savePrefs();
+        updateClock();
+        loadHkoWeather();
+      });
+
+      el.clockFormatBtn.addEventListener("click", () => {
+        state.use24h = !state.use24h;
+        savePrefs();
+        updateClock();
+      });
+
+      el.unitBtn.addEventListener("click", () => {
+        state.unit = state.unit === "C" ? "F" : "C";
+        savePrefs();
+        renderAll();
+      });
+
+      el.refreshBtn.addEventListener("click", loadHkoWeather);
+      el.stationBtn.addEventListener("click", openStationModal);
+      el.closeStationModal.addEventListener("click", closeStationModal);
+      el.stationModal.addEventListener("click", (e) => { if (e.target === el.stationModal) closeStationModal(); });
+      el.stationSearchInput.addEventListener("input", (e) => renderStationList(e.target.value));
+      el.nearestGpsBtn.addEventListener("click", selectNearestStationByGps);
+
+      el.closeDetailModal.addEventListener("click", closeDetailModal);
+      el.detailModal.addEventListener("click", (e) => { if (e.target === el.detailModal) closeDetailModal(); });
+
+      // Init
+      loadPrefs();
+      setupPwa();
+      updateClock();
+      setInterval(updateClock, 1000);
+      loadHkoWeather();
+      setInterval(loadHkoWeather, 10 * 60 * 1000);
+    })();
+  </script>
+</body>
+</html>
